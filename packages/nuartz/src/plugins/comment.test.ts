@@ -111,4 +111,13 @@ describe("stripObsidianComments", () => {
     expect(stripObsidianComments("``%%a%%`\n%%secret%%\n```")).toBe("```\n\n```")
     expect(stripObsidianComments("%% `a %% b %%c%% d`")).toBe(" b  d`")
   })
+
+  it("does not pair a fence hidden in a comment with a public one", () => {
+    const md = "%%\n```\n%%\n\n```\n50%% done\n```\n\nPublic."
+    expect(stripObsidianComments(md)).toBe("\n\n\n\n```\n50%% done\n```\n\nPublic.")
+  })
+
+  it("recognizes empty frontmatter", () => {
+    expect(stripObsidianComments("---\n---\n\nPublic %%secret%%\n\n---\nAfter.")).toBe("---\n---\n\nPublic \n\n---\nAfter.")
+  })
 })
