@@ -1,6 +1,7 @@
 import { visit } from "unist-util-visit"
 import type { Root, PhrasingContent, Parent } from "mdast"
 import type { Plugin } from "unified"
+import { spansLines } from "./lines.js"
 
 const mark = (children: PhrasingContent[]): PhrasingContent =>
   ({ type: "highlight", data: { hName: "mark" }, children }) as unknown as PhrasingContent
@@ -23,8 +24,8 @@ function highlight(children: PhrasingContent[]): PhrasingContent[] {
   let open: PhrasingContent[] | undefined
   const push = (node: PhrasingContent) => (open ?? out).push(node)
   for (const child of children) {
-    // remarkBreaks has already turned line ends into breaks; a highlight ends with its line.
-    if (child.type === "break" && open) { out.push({ type: "text", value: "==" }, ...open); open = undefined }
+    // A highlight ends with its line, also when the line ends inside other formatting.
+    if (open && child.type !== "text" && spansLines(child)) { out.push({ type: "text", value: "==" }, ...open); open = undefined }
     if (child.type !== "text") { push(child); continue }
     const parts = child.value.split("==")
     parts.forEach((value, i) => {

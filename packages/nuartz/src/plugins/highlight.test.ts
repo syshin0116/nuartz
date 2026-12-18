@@ -71,4 +71,10 @@ describe("remarkHighlight", () => {
       .use(remarkRehype).use(rehypeStringify).process("==start\nend==")
     expect(String(result)).toBe("<p>==start<br>\nend==</p>")
   })
+
+  it("does not continue past a line break inside other formatting", async () => {
+    const result = await unified().use(remarkParse).use(remarkBreaks).use(remarkHighlight)
+      .use(remarkRehype).use(rehypeStringify).process("==start *one\ntwo* end==")
+    expect(String(result)).not.toContain("<mark>")
+  })
 })

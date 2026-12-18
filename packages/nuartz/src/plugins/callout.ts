@@ -1,6 +1,7 @@
 import { visit } from "unist-util-visit"
 import type { Root, Blockquote, Paragraph, PhrasingContent, Text } from "mdast"
 import type { Plugin } from "unified"
+import { spansLines } from "./lines.js"
 
 // [!type], [!type|metadata], then an optional fold marker (+ open, - closed) and title.
 // Any type is accepted, as in Obsidian; unknown types use the default "note" style.
@@ -85,12 +86,4 @@ export const remarkCallout: Plugin<[], Root> = () => {
       }
     })
   }
-}
-
-function spansLines(node: PhrasingContent): boolean {
-  let found = false
-  visit(node, child => {
-    if (child.type === "break" || (child.type === "text" && child.value.includes("\n"))) found = true
-  })
-  return found
 }
