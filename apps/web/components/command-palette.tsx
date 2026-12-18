@@ -14,6 +14,13 @@ interface Pagefind {
 }
 let pagefind: Promise<Pagefind | null> | undefined
 let searchIndex: Promise<SearchEntry[]> | undefined
+let tagNames: Promise<string[]> | undefined
+function loadTags() {
+  return tagNames ??= fetch(withBasePath("/api/tags")).then(response => {
+    if (!response.ok) throw new Error("Tags unavailable")
+    return response.json() as Promise<string[]>
+  }).catch(error => { tagNames = undefined; throw error })
+}
 function loadIndex() {
   return searchIndex ??= fetch(withBasePath("/api/search")).then(response => {
     if (!response.ok) throw new Error("Search unavailable")
@@ -67,8 +74,8 @@ export function CommandPalette() {
         const pf = await loadPagefind()
         let found: Result[], count: number
         if (q.startsWith("#")) {
-          found = [...new Set((await loadIndex()).flatMap(entry => entry.tags))]
-            .filter(tag => tag.toLocaleLowerCase().includes(q.slice(1).toLocaleLowerCase())).sort()
+          found = (await loadTags())
+            .filter(tag => tag.toLocaleLowerCase().includes(q.slice(1).toLocaleLowerCase()))
             .map(tag => ({ slug: `tags/${encodeURIComponent(tag)}`, title: `#${tag}`, excerpt: "Browse tagged notes", type: "tag" }))
           count = found.length
           found = found.slice(0, limit)

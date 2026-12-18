@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- `#` tag search in the starter loads tag names from `/api/tags` instead of the full-text index at `/api/search`, which holds the text of every note.
+
 ### Fixed
 - A `published` value other than a boolean, such as a publish date, is kept instead of being replaced with `true`.
 - Markdown links and images to attachments keep their query and fragment (`[p.3](paper.pdf#page=3)`), and the file is looked up without them.
