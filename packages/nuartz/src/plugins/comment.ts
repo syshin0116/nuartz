@@ -41,36 +41,43 @@ export const remarkObsidianComment: Plugin<[], Root> = () => {
 /**
  * Removes Obsidian `%%comments%%` from a note, including comments that span
  * paragraphs, lists, or headings, and an unclosed `%%` that hides the rest of
- * the note. `%%` in code, math, or frontmatter is kept. A removed comment keeps
- * its line breaks and blockquote or list indentation, so the blocks around it
- * stay as they were.
+ * the note. A comment starts only outside code, math, and frontmatter, and ends
+ * at the next `%%` whatever surrounds it. A removed comment keeps its line
+ * breaks and blockquote or list indentation, so the blocks around it stay as
+ * they were.
  */
 export function stripObsidianComments(markdown: string): string {
-  const frontmatter = markdown.match(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/)?.[0] ?? ""
-  const body = markdown.slice(frontmatter.length)
-  if (!body.includes("%%")) return markdown
-  // The parser decides what is code, so fences in lists and quotes and escaped backticks count correctly.
+  const frontmatter = markdown.match(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/)?.[0] ?? ""
+  let body = markdown.slice(frontmatter.length)
+  let from = 0
+  for (let open = commentStart(body, 0); open >= 0; open = commentStart(body, from)) {
+    const close = body.indexOf("%%", open + 2)
+    const end = close < 0 ? body.length : close + 2
+    const kept = body.slice(open, end).split("\n").slice(1).map(line => "\n" + line.match(/^[ \t>]*/)![0]).join("")
+    body = body.slice(0, open) + kept + body.slice(end)
+    from = open + kept.length
+  }
+  return frontmatter + body
+}
+
+/**
+ * First `%%` at or after `from` that is not code or math. The note is parsed
+ * again for each comment, since text inside a comment can look like the start
+ * of code that runs past it.
+ */
+function commentStart(body: string, from: number): number {
+  const first = body.indexOf("%%", from)
+  if (first < 0) return -1
   const literal: [number, number][] = []
   visit(unified().use(remarkParse).use(remarkGfm).use(remarkMath).parse(body), node => {
     if (["code", "inlineCode", "math", "inlineMath"].includes(node.type) && node.position) {
       literal.push([node.position.start.offset!, node.position.end.offset!])
     }
   })
-  const markerAt = (from: number): number => {
-    for (let at = body.indexOf("%%", from); at >= 0; at = body.indexOf("%%", at + 1)) {
-      const inside = literal.find(([start, end]) => at >= start && at < end)
-      if (!inside) return at
-      at = inside[1] - 1
-    }
-    return -1
+  for (let at = first; at >= 0; at = body.indexOf("%%", at + 1)) {
+    const inside = literal.find(([start, end]) => at >= start && at < end)
+    if (!inside) return at
+    at = inside[1] - 1
   }
-  let out = ""
-  let from = 0
-  for (let open = markerAt(0); open >= 0; open = markerAt(from)) {
-    const close = markerAt(open + 2)
-    const end = close < 0 ? body.length : close + 2
-    out += body.slice(from, open) + body.slice(open, end).split("\n").slice(1).map(line => "\n" + line.match(/^[ \t>]*/)![0].trimEnd()).join("")
-    from = end
-  }
-  return frontmatter + out + body.slice(from)
+  return -1
 }

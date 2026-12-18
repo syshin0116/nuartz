@@ -91,6 +91,19 @@ describe("stripObsidianComments", () => {
   })
 
   it("keeps a quote together around a comment", () => {
-    expect(stripObsidianComments("> a\n> %%\n> secret\n> %%\n> b")).toBe("> a\n> \n>\n>\n> b")
+    expect(stripObsidianComments("> a\n> %%\n> secret\n> %%\n> b")).toBe("> a\n> \n> \n> \n> b")
+  })
+
+  it("keeps the rest of a list item after a comment", () => {
+    expect(stripObsidianComments("- First\n\n  %%hidden\n  %%Second\n\n- Third")).toBe("- First\n\n  \n  Second\n\n- Third")
+  })
+
+  it("ends a comment at the next %% even if it looks like code inside", () => {
+    expect(stripObsidianComments("%% `hidden %% public` %%secret%%")).toBe(" public` ")
+  })
+
+  it("keeps frontmatter after a byte order mark", () => {
+    const md = "\uFEFF---\ntitle: \"50%% complete\"\n---\nBody"
+    expect(stripObsidianComments(md)).toBe(md)
   })
 })
