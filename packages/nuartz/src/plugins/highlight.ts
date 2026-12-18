@@ -1,32 +1,57 @@
 import { visit } from "unist-util-visit"
-import type { Root, Text } from "mdast"
+import type { Root, PhrasingContent, Parent } from "mdast"
 import type { Plugin } from "unified"
+import { spansLines } from "./lines.js"
 
-const HIGHLIGHT_REGEX = /==([^=\n]+)==/g
+const mark = (children: PhrasingContent[]): PhrasingContent =>
+  ({ type: "highlight", data: { hName: "mark" }, children }) as unknown as PhrasingContent
 
-export const remarkHighlight: Plugin<[], Root> = () => {
-  return (tree) => {
-    visit(tree, "text", (node: Text, index, parent) => {
-      if (!parent || index === undefined) return
-      const matches = [...node.value.matchAll(HIGHLIGHT_REGEX)]
-      if (!matches.length) return
+/**
+ * `==text==` becomes `<mark>`. The text may contain other formatting
+ * (`==**bold** text==`) and is escaped like any other text.
+ */
+export const remarkHighlight: Plugin<[], Root> = () => tree => {
+  visit(tree, (node) => {
+    if (!("children" in node) || (node.type as string) === "highlight") return
+    const parent = node as Parent
+    if (!parent.children.some(child => child.type === "text" && child.value.includes("=="))) return
+    parent.children = highlight(parent.children as PhrasingContent[]) as Parent["children"]
+  })
+}
 
-      const nodes: typeof parent.children = []
-      let lastIndex = 0
-
-      for (const match of matches) {
-        const [full, content] = match
-        const matchIndex = match.index!
-        if (matchIndex > lastIndex) {
-          nodes.push({ type: "text", value: node.value.slice(lastIndex, matchIndex) })
-        }
-        nodes.push({ type: "html", value: `<mark>${content}</mark>` })
-        lastIndex = matchIndex + full.length
+function highlight(children: PhrasingContent[]): PhrasingContent[] {
+  const out: PhrasingContent[] = []
+  let open: PhrasingContent[] | undefined
+  const push = (node: PhrasingContent) => (open ?? out).push(node)
+  for (const child of children) {
+    // A highlight ends with its line, also when the line ends inside other formatting.
+    if (open && child.type !== "text" && spansLines(child)) { out.push({ type: "text", value: "==" }, ...open); open = undefined }
+    if (child.type !== "text") { push(child); continue }
+    const parts = child.value.split("==")
+    parts.forEach((value, i) => {
+      if (i > 0) {
+        if (open) {
+          if (open.length) out.push(mark(open))
+          else out.push({ type: "text", value: "====" })
+          open = undefined
+        } else open = []
       }
-      if (lastIndex < node.value.length) {
-        nodes.push({ type: "text", value: node.value.slice(lastIndex) })
-      }
-      parent.children.splice(index, 1, ...nodes)
+      // A highlight ends with its line; the marker before it stays literal.
+      if (open && value.includes("\n")) { out.push({ type: "text", value: "==" }, ...open); open = undefined }
+      if (value) push({ type: "text", value })
     })
   }
+  // An unclosed marker stays literal text.
+  if (open) out.push({ type: "text", value: "==" }, ...open)
+  return merge(out)
+}
+
+function merge(nodes: PhrasingContent[]): PhrasingContent[] {
+  const out: PhrasingContent[] = []
+  for (const node of nodes) {
+    const last = out.at(-1)
+    if (last?.type === "text" && node.type === "text") last.value += node.value
+    else out.push(node)
+  }
+  return out
 }

@@ -145,7 +145,7 @@ export const remarkWikilink: Plugin<[WikilinkOptions?], Root> = (options = {}) =
         }
 
         const href = resolveUrl(target, heading)
-        const displayText = alias ?? (heading ? `${target} > ${heading}` : target)
+        const displayText = alias ?? (heading ? (target ? `${target} > ${heading}` : heading) : target)
         outgoingLinks.push(target)
         nodes.push(noteLink(href, target, heading, displayText, ["wikilink"]))
 
