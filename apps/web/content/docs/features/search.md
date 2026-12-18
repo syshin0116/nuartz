@@ -34,7 +34,7 @@ Prefix your query with `#` to search by tag. For example, typing `#feature` retu
 
 `generate` gives Pagefind each note's rendered HTML with its title as a heading, so only visible text is searchable (not raw URLs or Markdown syntax), and title matches rank highly. The index language is `site.locale` (default `en`). Pagefind segments Chinese, Japanese, and Korean text.
 
-Tag search (`#`) and a fallback when Pagefind cannot load use a second index of note titles, paths, text, and tags, served from `/api/search`.
+Tag search (`#`) loads the list of tag names from `/api/tags`. If Pagefind cannot load, search falls back to an index of note titles, paths, text, and tags served from `/api/search`.
 
 > [!note]
 > The index reflects the content at the last `generate`. With `bun dev`, run `bun run generate` again (or restart `bun dev`) after editing notes.
