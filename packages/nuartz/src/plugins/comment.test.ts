@@ -120,4 +120,9 @@ describe("stripObsidianComments", () => {
   it("recognizes empty frontmatter", () => {
     expect(stripObsidianComments("---\n---\n\nPublic %%secret%%\n\n---\nAfter.")).toBe("---\n---\n\nPublic \n\n---\nAfter.")
   })
+
+  it("does not let an HTML block hidden in a comment hide public code", () => {
+    const md = "%%\n<script>\n%%\n\n```\n50%% done\n```\n\n%%secret%%\n\nPublic."
+    expect(stripObsidianComments(md)).toBe("\n\n\n\n```\n50%% done\n```\n\n\n\nPublic.")
+  })
 })

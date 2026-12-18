@@ -69,7 +69,8 @@ export function stripObsidianComments(markdown: string): string {
     const comment = body.slice(at, end)
     out += body.slice(from, at) + comment.split("\n").slice(1).map(line => "\n" + line.match(/^[ \t>]*/)![0]).join("")
     masked = masked.slice(0, at) + comment.replace(/[^\n]/g, "x") + masked.slice(end)
-    if (/[`~$]/.test(comment)) literal = literalRanges(masked)
+    // Fences, math, and HTML blocks in a comment can change where code is; plain text cannot.
+    if (/[`~$<]/.test(comment)) literal = literalRanges(masked)
     from = at = end
   }
   return frontmatter + out + body.slice(from)
