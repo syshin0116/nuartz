@@ -3,6 +3,7 @@ import { unified } from "unified"
 import remarkParse from "remark-parse"
 import remarkRehype from "remark-rehype"
 import rehypeStringify from "rehype-stringify"
+import remarkBreaks from "remark-breaks"
 import { remarkHighlight } from "./highlight.js"
 
 async function process(md: string): Promise<string> {
@@ -63,5 +64,11 @@ describe("remarkHighlight", () => {
 
   it("leaves an unclosed marker as text", async () => {
     expect(await process("a == b")).toContain("<p>a == b</p>")
+  })
+
+  it("does not continue past a line break made by remark-breaks", async () => {
+    const result = await unified().use(remarkParse).use(remarkBreaks).use(remarkHighlight)
+      .use(remarkRehype).use(rehypeStringify).process("==start\nend==")
+    expect(String(result)).toBe("<p>==start<br>\nend==</p>")
   })
 })
