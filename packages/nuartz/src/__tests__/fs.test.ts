@@ -27,6 +27,13 @@ describe("getAllMarkdownFiles", () => {
     expect(slugs).toContain("sub/nested")
   })
 
+  it("removes %%comments%% from the contents it returns", async () => {
+    await fs.writeFile(path.join(tmpDir, "note.md"), "Public %%secret%% text\n%%\nsecret block\n%%\n")
+    const [file] = await getAllMarkdownFiles(tmpDir)
+    expect(file.raw).not.toContain("secret")
+    expect((await getMarkdownBySlug(tmpDir, "note"))?.raw).not.toContain("secret")
+  })
+
   it("excludes files starting with _", async () => {
     await fs.writeFile(path.join(tmpDir, "visible.md"), "# Visible")
     await fs.writeFile(path.join(tmpDir, "_hidden.md"), "# Hidden")

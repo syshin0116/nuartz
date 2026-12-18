@@ -1,6 +1,7 @@
 import matter from "gray-matter"
 import { WIKILINK_REGEX } from "./plugins/wikilink.js"
 import { fileExtension } from "./plugins/media.js"
+import { stripObsidianComments } from "./plugins/comment.js"
 
 export interface StandardMarkdownOptions {
   /** Absolute URL for a note link target, or undefined to keep the link text only. */
@@ -21,7 +22,7 @@ const FENCE = /^ {0,3}(`{3,}|~{3,})/
  * wikilinks and embeds into ordinary links and images. Code is left as is.
  */
 export function toStandardMarkdown(raw: string, options: StandardMarkdownOptions): string {
-  const body = matter(raw).content
+  const body = matter(stripObsidianComments(raw)).content
   const chunks: { code: boolean; text: string }[] = []
   let fence: string | undefined
   for (const line of body.split("\n")) {
@@ -39,8 +40,8 @@ export function toStandardMarkdown(raw: string, options: StandardMarkdownOptions
 }
 
 function convertProse(text: string, { resolveLink, resolveAsset }: StandardMarkdownOptions): string {
-  // Odd segments are inline code spans.
-  return text.replace(/%%[\s\S]*?%%/g, "").split(/(`+[^`]*`+)/).map((segment, i) => i % 2 ? segment : segment.replace(WIKILINK_REGEX, (_, bang: string, target: string, heading?: string, alias?: string) => {
+  // Removed comments leave blank lines behind; odd segments are inline code spans.
+  return text.replace(/\n{3,}/g, "\n\n").split(/(`+[^`]*`+)/).map((segment, i) => i % 2 ? segment : segment.replace(WIKILINK_REGEX, (_, bang: string, target: string, heading?: string, alias?: string) => {
     const extension = fileExtension(target)
     if (bang && extension && extension !== "md") {
       const url = resolveAsset(target)

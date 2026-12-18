@@ -3,7 +3,8 @@ import { unified } from "unified"
 import remarkParse from "remark-parse"
 import remarkRehype from "remark-rehype"
 import rehypeStringify from "rehype-stringify"
-import { remarkObsidianComment } from "./comment.js"
+import { remarkObsidianComment, stripObsidianComments } from "./comment.js"
+import { renderMarkdown } from "../markdown.js"
 
 async function process(md: string): Promise<string> {
   const result = await unified()
@@ -52,5 +53,33 @@ describe("remarkObsidianComment", () => {
   it("does not match single %", async () => {
     const html = await process("100% done")
     expect(html).toContain("100% done")
+  })
+})
+
+describe("stripObsidianComments", () => {
+  it("removes comments that span blocks and keeps the blocks around them apart", () => {
+    const md = "Public.\n%%\n# Secret heading\n\n- secret item\n%%\nAfter."
+    const out = stripObsidianComments(md)
+    expect(out).not.toMatch(/[Ss]ecret/)
+    expect(out).toMatch(/^Public\.\n[\s]*\nAfter\.$/)
+  })
+
+  it("hides the rest of the note after an unclosed %%", () => {
+    expect(stripObsidianComments("Shown\n%%\nhidden\n\nstill hidden")).toBe("Shown\n\n\n\n")
+  })
+
+  it("keeps %% in code and frontmatter", () => {
+    const md = "---\nnote: 50%% done\n---\n`a %% b` %%gone%%\n```\n%% code %%\n```\n"
+    expect(stripObsidianComments(md)).toBe("---\nnote: 50%% done\n---\n`a %% b` \n```\n%% code %%\n```\n")
+  })
+
+  it("removes comments around inline formatting", () => {
+    expect(stripObsidianComments("x %%secret **bold** secret%% y")).toBe("x  y")
+  })
+
+  it("keeps block comments out of rendered notes", async () => {
+    const { html, excerpt } = await renderMarkdown("Public.\n\n%%\nsecret one\n\nsecret two\n%%\n\nAfter.")
+    expect(html).not.toContain("secret")
+    expect(excerpt).toBe("Public. After.")
   })
 })
