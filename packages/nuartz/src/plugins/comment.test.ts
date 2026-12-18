@@ -82,4 +82,15 @@ describe("stripObsidianComments", () => {
     expect(html).not.toContain("secret")
     expect(excerpt).toBe("Public. After.")
   })
+
+  it("finds code the way Markdown does", () => {
+    expect(stripObsidianComments("```example```\n\n%%secret%%\nPublic.")).toBe("```example```\n\n\nPublic.")
+    expect(stripObsidianComments("\\` %%secret%% \\`")).toBe("\\`  \\`")
+    const quoted = "> ```text\n> 50%% done\n> ```\n\nPublic."
+    expect(stripObsidianComments(quoted)).toBe(quoted)
+  })
+
+  it("keeps a quote together around a comment", () => {
+    expect(stripObsidianComments("> a\n> %%\n> secret\n> %%\n> b")).toBe("> a\n> \n>\n>\n> b")
+  })
 })

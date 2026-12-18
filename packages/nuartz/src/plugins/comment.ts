@@ -1,6 +1,10 @@
 import { visit } from "unist-util-visit"
 import type { Root, Text } from "mdast"
 import type { Plugin } from "unified"
+import { unified } from "unified"
+import remarkParse from "remark-parse"
+import remarkGfm from "remark-gfm"
+import remarkMath from "remark-math"
 
 // matches %%...%% including across newlines within a paragraph node
 const COMMENT_REGEX = /%%[\s\S]*?%%/g
@@ -34,59 +38,39 @@ export const remarkObsidianComment: Plugin<[], Root> = () => {
   }
 }
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})/
-
 /**
  * Removes Obsidian `%%comments%%` from a note, including comments that span
  * paragraphs, lists, or headings, and an unclosed `%%` that hides the rest of
- * the note. `%%` inside code, or in frontmatter, is kept. Line breaks inside a
- * comment are kept so that the blocks around it stay apart.
+ * the note. `%%` in code, math, or frontmatter is kept. A removed comment keeps
+ * its line breaks and blockquote or list indentation, so the blocks around it
+ * stay as they were.
  */
 export function stripObsidianComments(markdown: string): string {
   const frontmatter = markdown.match(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/)?.[0] ?? ""
   const body = markdown.slice(frontmatter.length)
   if (!body.includes("%%")) return markdown
-  let out = ""
-  let fence: string | undefined
-  let inComment = false
-  for (const line of body.split(/(?<=\n)/)) {
-    if (inComment) {
-      const end = line.indexOf("%%")
-      if (end < 0) { out += line.endsWith("\n") ? "\n" : ""; continue }
-      inComment = false
-      out += stripLine(line.slice(end + 2), state => { inComment = state })
-      continue
+  // The parser decides what is code, so fences in lists and quotes and escaped backticks count correctly.
+  const literal: [number, number][] = []
+  visit(unified().use(remarkParse).use(remarkGfm).use(remarkMath).parse(body), node => {
+    if (["code", "inlineCode", "math", "inlineMath"].includes(node.type) && node.position) {
+      literal.push([node.position.start.offset!, node.position.end.offset!])
     }
-    const marker = line.match(FENCE)?.[1]
-    if (fence !== undefined) {
-      if (marker?.[0] === fence[0] && marker.length >= fence.length) fence = undefined
-      out += line
-      continue
+  })
+  const markerAt = (from: number): number => {
+    for (let at = body.indexOf("%%", from); at >= 0; at = body.indexOf("%%", at + 1)) {
+      const inside = literal.find(([start, end]) => at >= start && at < end)
+      if (!inside) return at
+      at = inside[1] - 1
     }
-    if (marker) { fence = marker; out += line; continue }
-    out += stripLine(line, state => { inComment = state })
+    return -1
   }
-  return frontmatter + out
-}
-
-/** Strips comments from one line outside inline code; reports a comment left open. */
-function stripLine(line: string, setOpen: (open: boolean) => void): string {
   let out = ""
-  let i = 0
-  while (i < line.length) {
-    if (line[i] === "`") {
-      const run = line.slice(i).match(/^`+/)![0]
-      const close = line.indexOf(run, i + run.length)
-      if (close >= 0) { out += line.slice(i, close + run.length); i = close + run.length; continue }
-      out += run; i += run.length; continue
-    }
-    if (line.startsWith("%%", i)) {
-      const end = line.indexOf("%%", i + 2)
-      if (end < 0) { setOpen(true); return out + (line.endsWith("\n") ? "\n" : "") }
-      i = end + 2
-      continue
-    }
-    out += line[i++]
+  let from = 0
+  for (let open = markerAt(0); open >= 0; open = markerAt(from)) {
+    const close = markerAt(open + 2)
+    const end = close < 0 ? body.length : close + 2
+    out += body.slice(from, open) + body.slice(open, end).split("\n").slice(1).map(line => "\n" + line.match(/^[ \t>]*/)![0].trimEnd()).join("")
+    from = end
   }
-  return out
+  return frontmatter + out + body.slice(from)
 }
