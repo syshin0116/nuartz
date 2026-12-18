@@ -33,6 +33,8 @@ export const remarkCallout: Plugin<[], Root> = () => {
         // The title goes on through inline formatting (`[!tip] **Bold** title`) to the end of the line.
         while (!lineEnds && firstChild.children.length > 0 && firstChild.children[0].type !== "break") {
           const next = firstChild.children[0]
+          // Formatting that runs onto the next line belongs to the body.
+          if (next.type !== "text" && spansLines(next)) break
           const newline = next.type === "text" ? next.value.indexOf("\n") : -1
           if (newline >= 0 && next.type === "text") {
             titleNodes.push({ type: "text", value: next.value.slice(0, newline) })
@@ -83,4 +85,12 @@ export const remarkCallout: Plugin<[], Root> = () => {
       }
     })
   }
+}
+
+function spansLines(node: PhrasingContent): boolean {
+  let found = false
+  visit(node, child => {
+    if (child.type === "break" || (child.type === "text" && child.value.includes("\n"))) found = true
+  })
+  return found
 }

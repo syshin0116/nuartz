@@ -98,4 +98,10 @@ describe("remarkCallout", () => {
     expect(html).toContain('<div class="callout-title"><strong>Bold</strong> and <code>code</code> title</div>')
     expect(html).toContain("<p>body</p>")
   })
+
+  it("leaves formatting that continues onto the body out of the title", async () => {
+    const html = await process("> [!tip]- *Title\n> Body*")
+    expect(html).toContain('<summary class="callout-title">Tip</summary>')
+    expect(html).toContain("<em>Title\nBody</em>")
+  })
 })
