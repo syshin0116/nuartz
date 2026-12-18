@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+- `%%comments%%` that span paragraphs, lists, or headings were published. Comments are now removed when notes are read, so they also stay out of search, previews, descriptions, tags, and the Markdown and `llms` output. An unclosed `%%` hides the rest of the note, as in Obsidian.
+
 ### Changed
 - `#` tag search in the starter loads tag names from `/api/tags` instead of the full-text index at `/api/search`, which holds the text of every note.
 

@@ -23,7 +23,7 @@ import { remarkCallout } from "./plugins/callout.js"
 import { remarkTag } from "./plugins/tag.js"
 import { remarkWikilink } from "./plugins/wikilink.js"
 import { remarkHighlight } from "./plugins/highlight.js"
-import { remarkObsidianComment } from "./plugins/comment.js"
+import { stripObsidianComments } from "./plugins/comment.js"
 import { remarkArrows } from "./plugins/arrows.js"
 import { embedContent, remarkEmbed, remarkBlockIds } from "./plugins/embed.js"
 import { remarkBaseBlock } from "./plugins/base.js"
@@ -113,7 +113,7 @@ async function render(content: string, options: RenderOptions, ancestors: Set<st
   const fileDir = filePath?.includes("/") ? filePath.substring(0, filePath.lastIndexOf("/")) : undefined
 
   // Parse frontmatter with gray-matter
-  const parsed = matter(content)
+  const parsed = matter(stripObsidianComments(content))
   const body = parsed.content
   const frontmatter = normalizeFrontmatter(parsed.data)
   if (options.stripDrafts && isUnpublished(frontmatter)) {
@@ -123,7 +123,6 @@ async function render(content: string, options: RenderOptions, ancestors: Set<st
   const processor = unified()
     .use(remarkParse)
     .use(remarkFrontmatter, ["yaml", "toml"])
-    .use(remarkObsidianComment)
     .use(remarkGfm)
     .use(remarkMath)
 

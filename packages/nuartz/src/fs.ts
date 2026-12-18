@@ -3,11 +3,13 @@ import path from "node:path"
 import matter from "gray-matter"
 import type { Frontmatter } from "./types.js"
 import { isUnpublished, normalizeFrontmatter } from "./frontmatter.js"
+import { stripObsidianComments } from "./plugins/comment.js"
 
 export interface MarkdownFile {
   slug: string        // relative path without .md, e.g. "notes/foo"
   filePath: string    // absolute file path
   frontmatter: Frontmatter
+  /** File contents without `%%comments%%`, which are never published. */
   raw: string
   mtime?: Date        // File modification time
 }
@@ -58,7 +60,7 @@ export async function getAllMarkdownFiles(
       if (entry.isDirectory()) {
         await walk(fullPath)
       } else if (entry.name.endsWith(".md")) {
-        const raw = await fs.readFile(fullPath, "utf-8")
+        const raw = stripObsidianComments(await fs.readFile(fullPath, "utf-8"))
         const frontmatter = normalizeFrontmatter(matter(raw).data)
         if (isUnpublished(frontmatter)) continue
 
@@ -161,7 +163,7 @@ export async function getMarkdownBySlug(
   const relative = path.relative(root, filePath)
   if (relative.startsWith("..") || path.isAbsolute(relative) || isHiddenContentPath(relative)) return null
   try {
-    const raw = await fs.readFile(filePath, "utf-8")
+    const raw = stripObsidianComments(await fs.readFile(filePath, "utf-8"))
     const frontmatter = normalizeFrontmatter(matter(raw).data)
     let mtime: Date | undefined
     try {

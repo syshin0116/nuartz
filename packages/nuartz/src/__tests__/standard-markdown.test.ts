@@ -9,7 +9,7 @@ const options = {
 describe("toStandardMarkdown", () => {
   it("drops frontmatter and comments and adds the title and description", () => {
     const md = toStandardMarkdown("---\ntitle: T\nsecret: x\n---\nVisible %%hidden%% text\n%%\nblock comment\n%%\nEnd", { ...options, title: "T", description: "About T" })
-    expect(md).toBe("# T\n\n> About T\n\nVisible  text\n\nEnd\n")
+    expect(md).toBe("# T\n\n> About T\n\nVisible  text\n\n\n\nEnd\n")
   })
 
   it("turns wikilinks and embeds into standard links and images", () => {
@@ -22,5 +22,9 @@ describe("toStandardMarkdown", () => {
     expect(md).toContain("`[[inline]]` and [real](https://site.test/real)")
     expect(md).toContain("[[fenced]] %%kept%%")
     expect(md).toContain("[[tilde]]")
+  })
+
+  it("keeps blank lines inside indented code", () => {
+    expect(toStandardMarkdown("Example:\n\n    first\n\n\n    second", options)).toBe("Example:\n\n    first\n\n\n    second\n")
   })
 })
