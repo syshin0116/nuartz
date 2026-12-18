@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-18
+
 ### Security
 - `%%comments%%` that span paragraphs, lists, or headings were published. Comments are now removed when notes are read, so they also stay out of search, previews, descriptions, tags, and the Markdown and `llms` output. An unclosed `%%` hides the rest of the note, as in Obsidian.
 
