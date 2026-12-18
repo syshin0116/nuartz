@@ -106,4 +106,9 @@ describe("stripObsidianComments", () => {
     const md = "\uFEFF---\ntitle: \"50%% complete\"\n---\nBody"
     expect(stripObsidianComments(md)).toBe(md)
   })
+
+  it("does not let a removed comment turn the text around it into code", () => {
+    expect(stripObsidianComments("``%%a%%`\n%%secret%%\n```")).toBe("```\n\n```")
+    expect(stripObsidianComments("%% `a %% b %%c%% d`")).toBe(" b  d`")
+  })
 })

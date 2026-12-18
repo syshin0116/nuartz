@@ -48,36 +48,26 @@ export const remarkObsidianComment: Plugin<[], Root> = () => {
  */
 export function stripObsidianComments(markdown: string): string {
   const frontmatter = markdown.match(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/)?.[0] ?? ""
-  let body = markdown.slice(frontmatter.length)
-  let from = 0
-  for (let open = commentStart(body, 0); open >= 0; open = commentStart(body, from)) {
-    const close = body.indexOf("%%", open + 2)
-    const end = close < 0 ? body.length : close + 2
-    const kept = body.slice(open, end).split("\n").slice(1).map(line => "\n" + line.match(/^[ \t>]*/)![0]).join("")
-    body = body.slice(0, open) + kept + body.slice(end)
-    from = open + kept.length
-  }
-  return frontmatter + body
-}
-
-/**
- * First `%%` at or after `from` that is not code or math. The note is parsed
- * again for each comment, since text inside a comment can look like the start
- * of code that runs past it.
- */
-function commentStart(body: string, from: number): number {
-  const first = body.indexOf("%%", from)
-  if (first < 0) return -1
+  const body = markdown.slice(frontmatter.length)
+  if (!body.includes("%%")) return markdown
+  // The parser decides what is code, so fences in lists and quotes and escaped backticks count correctly.
   const literal: [number, number][] = []
   visit(unified().use(remarkParse).use(remarkGfm).use(remarkMath).parse(body), node => {
     if (["code", "inlineCode", "math", "inlineMath"].includes(node.type) && node.position) {
       literal.push([node.position.start.offset!, node.position.end.offset!])
     }
   })
-  for (let at = first; at >= 0; at = body.indexOf("%%", at + 1)) {
-    const inside = literal.find(([start, end]) => at >= start && at < end)
-    if (!inside) return at
-    at = inside[1] - 1
+  let out = ""
+  let from = 0
+  // Code that starts inside a removed comment is not code.
+  let removedUpTo = 0
+  for (let at = body.indexOf("%%"); at >= 0; at = body.indexOf("%%", at)) {
+    const code = literal.find(([start, end]) => start >= removedUpTo && at >= start && at < end)
+    if (code) { at = code[1]; continue }
+    const close = body.indexOf("%%", at + 2)
+    const end = close < 0 ? body.length : close + 2
+    out += body.slice(from, at) + body.slice(at, end).split("\n").slice(1).map(line => "\n" + line.match(/^[ \t>]*/)![0]).join("")
+    from = removedUpTo = at = end
   }
-  return -1
+  return frontmatter + out + body.slice(from)
 }

@@ -40,8 +40,8 @@ export function toStandardMarkdown(raw: string, options: StandardMarkdownOptions
 }
 
 function convertProse(text: string, { resolveLink, resolveAsset }: StandardMarkdownOptions): string {
-  // Removed comments leave blank lines behind; odd segments are inline code spans.
-  return text.replace(/\n{3,}/g, "\n\n").split(/(`+[^`]*`+)/).map((segment, i) => i % 2 ? segment : segment.replace(WIKILINK_REGEX, (_, bang: string, target: string, heading?: string, alias?: string) => {
+  // Odd segments are inline code spans.
+  return text.split(/(`+[^`]*`+)/).map((segment, i) => i % 2 ? segment : segment.replace(WIKILINK_REGEX, (_, bang: string, target: string, heading?: string, alias?: string) => {
     const extension = fileExtension(target)
     if (bang && extension && extension !== "md") {
       const url = resolveAsset(target)
