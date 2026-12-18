@@ -49,4 +49,19 @@ describe("remarkHighlight", () => {
     expect(html).not.toContain("<mark>")
     expect(html).toContain("No highlights here")
   })
+
+  it("escapes the highlighted text", async () => {
+    const html = await process("==a<b && c>d==")
+    expect(html).toContain("<mark>a&#x3C;b &#x26;&#x26; c>d</mark>")
+  })
+
+  it("keeps formatting inside a highlight", async () => {
+    const html = await process("==**bold** text== and ==a *b*==")
+    expect(html).toContain("<mark><strong>bold</strong> text</mark>")
+    expect(html).toContain("<mark>a <em>b</em></mark>")
+  })
+
+  it("leaves an unclosed marker as text", async () => {
+    expect(await process("a == b")).toContain("<p>a == b</p>")
+  })
 })

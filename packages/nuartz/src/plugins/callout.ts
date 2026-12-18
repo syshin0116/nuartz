@@ -1,5 +1,5 @@
 import { visit } from "unist-util-visit"
-import type { Root, Blockquote, Paragraph, Text } from "mdast"
+import type { Root, Blockquote, Paragraph, PhrasingContent, Text } from "mdast"
 import type { Plugin } from "unified"
 
 // [!type], [!type|metadata], then an optional fold marker (+ open, - closed) and title.
@@ -22,12 +22,26 @@ export const remarkCallout: Plugin<[], Root> = () => {
       const [, rawType, metadata, fold, titleText] = match
       const type = rawType.toLowerCase()
 
+      const titleNodes: PhrasingContent[] = titleText?.trim() ? [{ type: "text", value: titleText.trimStart() }] : []
       // Trim [!type] line from the paragraph
+      const lineEnds = firstInline.value.includes("\n")
       const remainder = firstInline.value.slice(firstLine.length).trimStart()
       if (remainder) {
         firstInline.value = remainder
       } else {
         firstChild.children.shift()
+        // The title goes on through inline formatting (`[!tip] **Bold** title`) to the end of the line.
+        while (!lineEnds && firstChild.children.length > 0 && firstChild.children[0].type !== "break") {
+          const next = firstChild.children[0]
+          const newline = next.type === "text" ? next.value.indexOf("\n") : -1
+          if (newline >= 0 && next.type === "text") {
+            titleNodes.push({ type: "text", value: next.value.slice(0, newline) })
+            next.value = next.value.slice(newline + 1)
+            if (!next.value) firstChild.children.shift()
+            break
+          }
+          titleNodes.push(firstChild.children.shift()!)
+        }
         // remarkBreaks runs before this plugin and converts the line break after
         // [!type] into a break node — remove any leading break nodes
         while (firstChild.children.length > 0 && firstChild.children[0].type === "break") {
@@ -39,7 +53,9 @@ export const remarkCallout: Plugin<[], Root> = () => {
         node.children.shift()
       }
 
-      const title = titleText?.trim() || type.charAt(0).toUpperCase() + type.slice(1).replace(/-/g, " ")
+      const lastTitle = titleNodes.at(-1)
+      if (lastTitle?.type === "text") lastTitle.value = lastTitle.value.trimEnd()
+      const title = type.charAt(0).toUpperCase() + type.slice(1).replace(/-/g, " ")
       // Foldable callouts are <details>, so they toggle without JavaScript.
       const foldable = fold === "+" || fold === "-"
 
@@ -49,7 +65,7 @@ export const remarkCallout: Plugin<[], Root> = () => {
           hName: foldable ? "summary" : "div",
           hProperties: { className: ["callout-title"] },
         },
-        children: [{ type: "text", value: title }],
+        children: titleNodes.length ? titleNodes : [{ type: "text", value: title }],
       }
 
       node.children.unshift(titleParagraph)

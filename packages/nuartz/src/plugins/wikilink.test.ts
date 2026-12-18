@@ -106,4 +106,9 @@ describe("remarkWikilink", () => {
     expect(html).toContain("before ")
     expect(html).toContain(" after")
   })
+
+  it("labels a link to a heading in the same note with the heading", async () => {
+    const html = await process("[[#Local]]")
+    expect(html).toContain(">Local</a>")
+  })
 })
